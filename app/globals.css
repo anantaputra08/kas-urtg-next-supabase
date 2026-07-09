@@ -82,3 +82,59 @@
     @apply bg-background text-foreground;
   }
 }
+
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  
+  /* Hide sidebar, navigation header, footer, trigger and print buttons */
+  aside, 
+  nav, 
+  header,
+  footer,
+  button,
+  .no-print,
+  [data-sidebar],
+  [id^="filter"] {
+    display: none !important;
+  }
+
+  /* Make main content area occupy full page */
+  main,
+  div.flex-1,
+  div.flex-col {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    color: black !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Clean up card border styles for print */
+  .border,
+  .shadow-sm,
+  .rounded-xl {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  /* Formalize tables for print standard */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin-top: 15px !important;
+  }
+  th, td {
+    border: 1px solid #ccc !important;
+    padding: 6px 12px !important;
+  }
+  tr {
+    page-break-inside: avoid !important;
+  }
+}

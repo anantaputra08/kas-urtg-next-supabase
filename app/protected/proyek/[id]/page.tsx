@@ -63,10 +63,17 @@ export default async function ProyekShowPage({ params }: PageProps) {
     ? paguList.reduce((acc, p) => acc + Number(p.nominal), 0)
     : 0;
 
-  // 3. Fetch Submissions (Pengajuan) for this project
+  // 3. Fetch Submissions (Pengajuan) with their reports for this project
   const { data: pengajuanList } = await supabase
     .from("pengajuan")
-    .select("*")
+    .select(`
+      *,
+      laporan_penggunaan (
+        status,
+        total_realisasi,
+        sisa_dana
+      )
+    `)
     .eq("proyek_id", proyek.id)
     .order("created_at", { ascending: false });
 
@@ -74,9 +81,13 @@ export default async function ProyekShowPage({ params }: PageProps) {
   let totalDiajukan = 0;
 
   if (pengajuanList) {
-    pengajuanList.forEach((p) => {
+    pengajuanList.forEach((p: any) => {
       totalDiajukan += Number(p.total_dana_diajukan);
-      if (p.status === "cair") {
+      
+      const laporan = p.laporan_penggunaan;
+      if (laporan && (laporan.status === "diterima" || laporan.status === "disetujui")) {
+        totalCair += Number(laporan.total_realisasi);
+      } else if (p.status === "cair" || p.status === "dicairkan") {
         totalCair += Number(p.jumlah_cair);
       }
     });

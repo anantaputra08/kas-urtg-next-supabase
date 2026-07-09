@@ -64,15 +64,28 @@ export default async function AnggaranTahunanIndexPage() {
           });
         }
 
-        // Get total cair (cair status)
+        // Get total cair or realisasi
         const { data: pengajuanList } = await supabase
           .from("pengajuan")
-          .select("jumlah_cair")
-          .in("proyek_id", ids)
-          .eq("status", "cair");
+          .select(`
+            status,
+            jumlah_cair,
+            laporan_penggunaan (
+              status,
+              total_realisasi
+            )
+          `)
+          .in("proyek_id", ids);
 
         if (pengajuanList) {
-          totalCair = pengajuanList.reduce((acc, p) => acc + Number(p.jumlah_cair), 0);
+          pengajuanList.forEach((p: any) => {
+            const laporan = p.laporan_penggunaan;
+            if (laporan && (laporan.status === "diterima" || laporan.status === "disetujui")) {
+              totalCair += Number(laporan.total_realisasi);
+            } else if (p.status === "cair" || p.status === "dicairkan") {
+              totalCair += Number(p.jumlah_cair);
+            }
+          });
         }
       }
 

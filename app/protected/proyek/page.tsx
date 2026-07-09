@@ -45,16 +45,30 @@ export default async function ProyekIndexPage() {
             ? paguList.reduce((acc, p) => acc + Number(p.nominal), 0)
             : 0;
 
-          // Fetch total cair (cair status)
+          // Fetch total cair or realisasi
           const { data: pengajuanList } = await supabase
             .from("pengajuan")
-            .select("jumlah_cair")
-            .eq("proyek_id", proyek.id)
-            .eq("status", "cair");
+            .select(`
+              status,
+              jumlah_cair,
+              laporan_penggunaan (
+                status,
+                total_realisasi
+              )
+            `)
+            .eq("proyek_id", proyek.id);
 
-          const totalCair = pengajuanList
-            ? pengajuanList.reduce((acc, p) => acc + Number(p.jumlah_cair), 0)
-            : 0;
+          let totalCair = 0;
+          if (pengajuanList) {
+            pengajuanList.forEach((p: any) => {
+              const laporan = p.laporan_penggunaan;
+              if (laporan && (laporan.status === "diterima" || laporan.status === "disetujui")) {
+                totalCair += Number(laporan.total_realisasi);
+              } else if (p.status === "cair" || p.status === "dicairkan") {
+                totalCair += Number(p.jumlah_cair);
+              }
+            });
+          }
 
           return {
             ...proyek,

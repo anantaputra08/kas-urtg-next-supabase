@@ -11,6 +11,7 @@ import {
 import { getUserProfile } from "@/lib/supabase/profile";
 import { redirect } from "next/navigation";
 import { BarChart3, Printer } from "lucide-react";
+import { PrintButton } from "@/components/print-button";
 
 const formatSumberDana = (key: string) => {
   const mapping: Record<string, string> = {
@@ -167,10 +168,7 @@ export default async function RekapBulananPage({ searchParams }: PageProps) {
           </p>
         </div>
 
-        <Button variant="outline" size="sm" className="hidden md:flex items-center gap-1.5">
-          <Printer className="h-4 w-4" />
-          Cetak Rekap
-        </Button>
+        <PrintButton label="Cetak Rekap" className="hidden md:flex items-center gap-1.5 no-print" />
       </div>
 
       {/* Filter Card */}

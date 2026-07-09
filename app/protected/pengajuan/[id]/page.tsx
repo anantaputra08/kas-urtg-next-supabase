@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { ArrowLeft, Edit, FileText, CheckCircle, Check, Coins } from "lucide-react";
 import { Profile, Pengajuan } from "@/lib/types";
+import { PrintButton } from "@/components/print-button";
 
 const formatSumberDana = (key: string) => {
   const mapping: Record<string, string> = {
@@ -202,7 +203,7 @@ export default function PengajuanDetailPage({ params }: DetailProps) {
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
       {/* Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between no-print">
         <Button asChild variant="ghost" size="sm">
           <Link href="/protected/pengajuan">
             <ArrowLeft className="mr-1.5 h-4 w-4" />
@@ -210,14 +211,17 @@ export default function PengajuanDetailPage({ params }: DetailProps) {
           </Link>
         </Button>
 
-        {pengajuan.status === "draft" && isBendaharaOrAdmin && (
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/protected/pengajuan/${id}/edit`}>
-              <Edit className="mr-1.5 h-4 w-4" />
-              Edit Pengajuan
-            </Link>
-          </Button>
-        )}
+        <div className="flex gap-2">
+          <PrintButton label="Cetak PDF" />
+          {pengajuan.status === "draft" && isBendaharaOrAdmin && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/protected/pengajuan/${id}/edit`}>
+                <Edit className="mr-1.5 h-4 w-4" />
+                Edit Pengajuan
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Main Info */}
@@ -357,7 +361,7 @@ export default function PengajuanDetailPage({ params }: DetailProps) {
       {((isKetua && pengajuan.status === "diajukan") ||
         (isBendaharaOrAdmin &&
           (pengajuan.status === "draft" || pengajuan.status === "disetujui_ketua"))) && (
-        <Card className="shadow-sm border-primary/30 bg-primary/5">
+        <Card className="shadow-sm border-primary/30 bg-primary/5 no-print">
           <CardHeader>
             <CardTitle className="text-base font-semibold">Tindakan Persetujuan & Pencairan</CardTitle>
             <CardDescription>Perbarui status pengajuan ini untuk langkah alur kerja berikutnya.</CardDescription>
@@ -437,7 +441,7 @@ export default function PengajuanDetailPage({ params }: DetailProps) {
 
       {/* Link to Laporan Penggunaan if exists */}
       {pengajuan.laporan && (
-        <Card className="shadow-sm border-green-200 bg-green-500/5">
+        <Card className="shadow-sm border-green-200 bg-green-500/5 no-print">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-sm font-semibold flex items-center gap-1.5 text-green-700 dark:text-green-300">

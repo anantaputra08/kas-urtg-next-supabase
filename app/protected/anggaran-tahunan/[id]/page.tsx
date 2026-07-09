@@ -86,16 +86,29 @@ export default async function AnggaranTahunanShowPage({ params }: PageProps) {
           // Fetch total cair and total diajukan
           const { data: pengajuanList } = await supabase
             .from("pengajuan")
-            .select("jumlah_cair, total_dana_diajukan, status")
+            .select(`
+              status,
+              jumlah_cair,
+              total_dana_diajukan,
+              laporan_penggunaan (
+                status,
+                total_realisasi
+              )
+            `)
             .eq("proyek_id", proyek.id);
 
           let totalCairProyek = 0;
           let totalDiajukanProyek = 0;
 
           if (pengajuanList) {
-            pengajuanList.forEach((p) => {
+            pengajuanList.forEach((p: any) => {
               totalDiajukanProyek += Number(p.total_dana_diajukan);
-              if (p.status === "cair") {
+              
+              const laporan = p.laporan_penggunaan;
+              if (laporan && (laporan.status === "diterima" || laporan.status === "disetujui")) {
+                totalCairProyek += Number(laporan.total_realisasi);
+                totalCair += Number(laporan.total_realisasi);
+              } else if (p.status === "cair" || p.status === "dicairkan") {
                 totalCairProyek += Number(p.jumlah_cair);
                 totalCair += Number(p.jumlah_cair);
               }

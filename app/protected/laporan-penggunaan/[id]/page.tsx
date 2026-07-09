@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { ArrowLeft, Edit, FileText, CheckCircle, AlertTriangle } from "lucide-react";
 import { Profile } from "@/lib/types";
+import { PrintButton } from "@/components/print-button";
 
 interface DetailProps {
   params: Promise<{
@@ -144,7 +145,7 @@ export default function LaporanDetailPage({ params }: DetailProps) {
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
       {/* Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between no-print">
         <Button asChild variant="ghost" size="sm">
           <Link href="/protected/laporan-penggunaan">
             <ArrowLeft className="mr-1.5 h-4 w-4" />
@@ -152,14 +153,17 @@ export default function LaporanDetailPage({ params }: DetailProps) {
           </Link>
         </Button>
 
-        {laporan.status === "draft" && isBendaharaOrAdmin && (
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/protected/laporan-penggunaan/${id}/edit`}>
-              <Edit className="mr-1.5 h-4 w-4" />
-              Edit Laporan
-            </Link>
-          </Button>
-        )}
+        <div className="flex gap-2">
+          <PrintButton label="Cetak PDF" />
+          {laporan.status === "draft" && isBendaharaOrAdmin && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/protected/laporan-penggunaan/${id}/edit`}>
+                <Edit className="mr-1.5 h-4 w-4" />
+                Edit Laporan
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Main Info */}
@@ -308,7 +312,7 @@ export default function LaporanDetailPage({ params }: DetailProps) {
 
       {/* Review Actions for Ketua & Admin */}
       {(isKetua || profile?.role === "admin_urtg") && laporan.status !== "diterima" && (
-        <Card className="shadow-sm border-primary/30 bg-primary/5">
+        <Card className="shadow-sm border-primary/30 bg-primary/5 no-print">
           <CardHeader>
             <CardTitle className="text-base font-semibold">Tinjauan Pertanggungjawaban (Review)</CardTitle>
             <CardDescription>
