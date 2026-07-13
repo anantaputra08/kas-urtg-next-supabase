@@ -33,7 +33,7 @@ export async function getUserProfile(): Promise<Profile | null> {
   }
 
   // Fetch role name dynamically from database user_roles
-  const { data: userRole } = await supabase
+  let { data: userRole } = await supabase
     .from("user_roles")
     .select(`
       roles (
@@ -43,7 +43,37 @@ export async function getUserProfile(): Promise<Profile | null> {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  const roleName = (userRole as any)?.roles?.name || null;
+  let roleName = (userRole as any)?.roles?.name || null;
+
+  if (!roleName) {
+    // Automatically assign default role 'bendahara_urtg' (ID: 2)
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (supabaseUrl && serviceRoleKey) {
+      const { createClient: createJSClient } = require("@supabase/supabase-js");
+      const adminClient = createJSClient(supabaseUrl, serviceRoleKey);
+      
+      // Ensure profile exists first
+      await adminClient.from("profiles").upsert({
+        id: user.id,
+        name: user.user_metadata?.name || "User",
+        email: user.email,
+        updated_at: new Date().toISOString()
+      });
+
+      // Insert role
+      const { error: insertRoleErr } = await adminClient
+        .from("user_roles")
+        .insert({
+          user_id: user.id,
+          role_id: 2 // bendahara_urtg
+        });
+      
+      if (!insertRoleErr) {
+        roleName = "bendahara_urtg";
+      }
+    }
+  }
 
   return {
     ...(profile as any),

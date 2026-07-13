@@ -57,6 +57,7 @@ export default async function RekapBulananPage({ searchParams }: PageProps) {
   const activeSumberDana = sSumberDana || "";
 
   const activeBulanLabel = BULAN_OPTIONS.find((b) => b.value === activeBulan)?.label || "";
+  const activePeriode = `${activeBulanLabel} ${activeTahun}`;
 
   const supabase = await createClient();
 
@@ -76,31 +77,58 @@ export default async function RekapBulananPage({ searchParams }: PageProps) {
   const nextMonthTahun = activeBulan === 12 ? activeTahun + 1 : activeTahun;
   const endDateStr = `${nextMonthTahun}-${String(nextMonthBulan).padStart(2, "0")}-01`;
 
-  // Fetch report logs within month
-  let query = supabase
+  // 1. Fetch all projects in the selected budget year
+  const { data: projectsInYear } = await supabase
+    .from("proyek")
+    .select(`
+      id,
+      no_proyek,
+      nama_proyek,
+      status,
+      anggaran_tahunan!inner (
+        tahun
+      )
+    `)
+    .eq("anggaran_tahunan.tahun", activeTahun);
+
+  const projectIds = projectsInYear ? projectsInYear.map((p) => p.id) : [];
+
+  // 2. Fetch all pagu sources for these projects
+  const { data: paguList } = projectIds.length > 0 ? await supabase
+    .from("proyek_pagu_sumber_dana")
+    .select("*")
+    .in("proyek_id", projectIds) : { data: [] };
+
+  // 3. Fetch all pengajuan matching this period and active project IDs
+  const { data: periodPengajuan } = projectIds.length > 0 ? await supabase
+    .from("pengajuan")
+    .select(`
+      id,
+      proyek_id,
+      sumber_dana,
+      total_dana_diajukan,
+      nama_kegiatan
+    `)
+    .in("proyek_id", projectIds)
+    .or(`periode.eq."${activePeriode}",and(waktu_kegiatan_mulai.gte.${startDateStr},waktu_kegiatan_mulai.lt.${endDateStr})`) : { data: [] };
+
+  // 4. Fetch all reports with reports date in the selected period for active project IDs
+  const { data: periodLaporan } = projectIds.length > 0 ? await supabase
     .from("laporan_penggunaan")
     .select(`
-      *,
+      id,
+      pengajuan_id,
+      total_realisasi,
+      tgl_laporan,
       pengajuan!inner (
-        id,
-        nama_kegiatan,
+        proyek_id,
         sumber_dana,
-        total_dana_diajukan,
-        proyek (
-          no_proyek,
-          nama_proyek
-        )
+        nama_kegiatan
       )
     `)
     .gte("tgl_laporan", startDateStr)
     .lt("tgl_laporan", endDateStr)
-    .order("tgl_laporan", { ascending: true });
-
-  if (activeSumberDana) {
-    query = query.eq("pengajuan.sumber_dana", activeSumberDana);
-  }
-
-  const { data: laporanList } = await query;
+    .in("pengajuan.proyek_id", projectIds) : { data: [] };
 
   // Group rekap
   const groupedData: Record<
@@ -120,13 +148,32 @@ export default async function RekapBulananPage({ searchParams }: PageProps) {
     }
   > = {};
 
-  if (laporanList) {
-    laporanList.forEach((item: any) => {
-      const p = item.pengajuan;
-      const s = p.sumber_dana;
-      const diminta = Number(p.total_dana_diajukan);
-      const pengeluaran = Number(item.total_realisasi);
+  if (projectsInYear && paguList) {
+    paguList.forEach((pagu: any) => {
+      const s = pagu.sumber_dana;
+      // Filter by selected sumber_dana if any
+      if (activeSumberDana && s !== activeSumberDana) return;
+
+      const proj = projectsInYear.find((p) => p.id === pagu.proyek_id);
+      if (!proj) return;
+
+      // Find pengajuan for this project and sumber_dana in this period
+      const matchingPengajuan = periodPengajuan
+        ? periodPengajuan.filter((p: any) => p.proyek_id === proj.id && p.sumber_dana === s)
+        : [];
+      const diminta = matchingPengajuan.reduce((acc, curr) => acc + Number(curr.total_dana_diajukan), 0);
+
+      // Find laporan for this project and sumber_dana in this period
+      const matchingLaporan = periodLaporan
+        ? periodLaporan.filter((l: any) => l.pengajuan?.proyek_id === proj.id && l.pengajuan?.sumber_dana === s)
+        : [];
+      const pengeluaran = matchingLaporan.reduce((acc, curr) => acc + Number(curr.total_realisasi), 0);
+      
       const saldo = diminta - pengeluaran;
+
+      // Uraian: list of activities if exists, else project name
+      const uraianList = matchingPengajuan.map((p: any) => p.nama_kegiatan);
+      const uraian = uraianList.length > 0 ? `${proj.nama_proyek} (${uraianList.join(", ")})` : proj.nama_proyek;
 
       if (!groupedData[s]) {
         groupedData[s] = {
@@ -139,8 +186,8 @@ export default async function RekapBulananPage({ searchParams }: PageProps) {
       }
 
       groupedData[s].rows.push({
-        nomor_proyek: p.proyek?.no_proyek || "-",
-        uraian: p.nama_kegiatan || p.proyek?.nama_proyek || "-",
+        nomor_proyek: proj.no_proyek || "-",
+        uraian,
         diminta,
         pengeluaran,
         saldo,

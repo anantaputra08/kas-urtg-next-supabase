@@ -14,6 +14,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Profile, UserRole } from "@/lib/types";
+import { createUserAction, deleteUserAction } from "./actions";
+import { UserPlus, Trash2, Edit } from "lucide-react";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   admin_urtg: "Admin URTG",
@@ -24,15 +26,21 @@ const ROLE_LABELS: Record<UserRole, string> = {
 export default function UserManagementPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
-  console.log("RENDERED NEW USER PAGE - CURRENT ROLE:", currentUser?.role);
   const [users, setUsers] = useState<Profile[]>([]);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editRole, setEditRole] = useState<UserRole>("bendahara_urtg");
 
+  // Create User Form States
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newRole, setNewRole] = useState<UserRole>("bendahara_urtg");
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const loadData = async () => {
     const supabase = createClient();
@@ -104,6 +112,7 @@ export default function UserManagementPage() {
     setEditingUserId(u.id);
     setEditName(u.name || "");
     setEditRole((u.role as UserRole) || "bendahara_urtg");
+    setShowCreateForm(false); // Hide create form when editing
   };
 
   const handleCancelEdit = () => {
@@ -116,6 +125,7 @@ export default function UserManagementPage() {
     if (!editingUserId) return;
     setIsSaving(true);
     setError(null);
+    setSuccessMsg(null);
 
     const supabase = createClient();
 
@@ -155,9 +165,70 @@ export default function UserManagementPage() {
       }
 
       setEditingUserId(null);
+      setSuccessMsg("Profil & peran pengguna berhasil diperbarui.");
       await loadData();
     } catch (err: any) {
       setError(err.message || "Gagal memperbarui user.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEmail || !newName || !newRole) return;
+    setIsSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      const res = await createUserAction({
+        email: newEmail.trim(),
+        name: newName.trim(),
+        role: newRole,
+      });
+
+      if (!res.success) {
+        setError(res.error || "Gagal mendaftarkan user.");
+        return;
+      }
+
+      setSuccessMsg("User baru berhasil didaftarkan! Password default: PasswordUrtg123!");
+      setShowCreateForm(false);
+      
+      // Reset form
+      setNewEmail("");
+      setNewName("");
+      setNewRole("bendahara_urtg");
+
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || "Gagal mendaftarkan user.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteUser = async (userId: string, userName: string) => {
+    if (!confirm(`Apakah Anda yakin ingin menghapus user "${userName || "Tanpa Nama"}" secara permanen dari sistem?`)) {
+      return;
+    }
+
+    setIsSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    try {
+      const res = await deleteUserAction(userId);
+      if (!res.success) {
+        setError(res.error || "Gagal menghapus user.");
+        return;
+      }
+
+      setSuccessMsg("User berhasil dihapus.");
+      await loadData();
+    } catch (err: any) {
+      setError(err.message || "Gagal menghapus user.");
     } finally {
       setIsSaving(false);
     }
@@ -179,14 +250,100 @@ export default function UserManagementPage() {
 
   return (
     <div className="flex flex-col gap-6 max-w-4xl">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Kelola Pengguna</h1>
-        <p className="text-sm text-muted-foreground">
-          Kelola peran (*role*) dan informasi dasar pengguna Kas URTG.
-        </p>
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Kelola Pengguna</h1>
+          <p className="text-sm text-muted-foreground">
+            Kelola peran (*role*) dan informasi dasar pengguna Kas URTG.
+          </p>
+        </div>
+        <Button
+          onClick={() => {
+            setShowCreateForm(!showCreateForm);
+            setEditingUserId(null); // Hide edit form when showing create
+          }}
+          variant={showCreateForm ? "outline" : "default"}
+        >
+          <UserPlus className="mr-2 h-4 w-4" />
+          {showCreateForm ? "Batal" : "Tambah Pengguna"}
+        </Button>
       </div>
 
-      {error && <p className="text-sm text-red-500 font-semibold">{error}</p>}
+      {error && (
+        <div className="p-3 bg-red-100 border border-red-200 text-red-700 text-sm rounded-md font-medium">
+          {error}
+        </div>
+      )}
+
+      {successMsg && (
+        <div className="p-3 bg-green-100 border border-green-200 text-green-700 text-sm rounded-md font-medium">
+          {successMsg}
+        </div>
+      )}
+
+      {/* Create User Form */}
+      {showCreateForm && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardHeader>
+            <CardTitle className="text-base font-semibold">Tambah Pengguna Baru</CardTitle>
+            <CardDescription>
+              Daftarkan email baru ke sistem dengan password default: <code className="font-mono bg-zinc-200 dark:bg-zinc-800 px-1 py-0.5 rounded">PasswordUrtg123!</code>
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateUser} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="new_email">Alamat Email</Label>
+                  <Input
+                    id="new_email"
+                    type="email"
+                    placeholder="user@example.com"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="new_name">Nama Lengkap</Label>
+                  <Input
+                    id="new_name"
+                    placeholder="Nama Lengkap"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="new_role">Peran / Role</Label>
+                  <select
+                    id="new_role"
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value as UserRole)}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring dark:bg-zinc-950"
+                    required
+                  >
+                    <option value="bendahara_urtg" className="dark:text-black">Bendahara URTG</option>
+                    <option value="ketua_urtg" className="dark:text-black">Ketua URTG</option>
+                    <option value="admin_urtg" className="dark:text-black">Admin URTG</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)} disabled={isSaving}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={isSaving}>
+                  {isSaving ? "Mendaftarkan..." : "Daftarkan Pengguna"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Editing Form */}
       {editingUserId && (
@@ -277,9 +434,22 @@ export default function UserManagementPage() {
                       })}
                     </td>
                     <td className="px-6 py-4 text-center">
-                      <Button size="sm" variant="ghost" onClick={() => handleEditClick(u)}>
-                        Edit Peran
-                      </Button>
+                      <div className="flex items-center justify-center gap-2">
+                        <Button size="sm" variant="ghost" onClick={() => handleEditClick(u)} disabled={isSaving}>
+                          <Edit className="h-4 w-4 mr-1" />
+                          Edit Peran
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          onClick={() => handleDeleteUser(u.id, u.name || "")}
+                          disabled={isSaving || currentUser?.id === u.id}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Hapus
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}

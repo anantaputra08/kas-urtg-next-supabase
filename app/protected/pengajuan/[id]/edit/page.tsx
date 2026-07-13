@@ -133,7 +133,7 @@ export default function EditPengajuanPage({ params }: EditProps) {
         setDetails(
           peng.details.map((d: any) => ({
             uraian_kegiatan: d.uraian_kegiatan,
-            jumlah_diminta: d.jumlah_diminta.toString(),
+            jumlah_diminta: new Intl.NumberFormat("id-ID").format(Number(d.jumlah_diminta)),
             keterangan: d.keterangan || "",
           }))
         );
@@ -181,13 +181,31 @@ export default function EditPengajuanPage({ params }: EditProps) {
     setDetails(updated);
   };
 
+  const capitalizeWords = (str: string) => {
+    if (!str) return "";
+    return str
+      .split(" ")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
+  const formatNumberInput = (value: string) => {
+    const clean = value.replace(/\D/g, "");
+    if (!clean) return "";
+    return new Intl.NumberFormat("id-ID").format(parseInt(clean, 10));
+  };
+
   const updateDetailRow = (
     index: number,
     key: "uraian_kegiatan" | "jumlah_diminta" | "keterangan",
     value: string
   ) => {
     const updated = [...details];
-    updated[index][key] = value;
+    if (key === "uraian_kegiatan" || key === "keterangan") {
+      updated[index][key] = capitalizeWords(value);
+    } else if (key === "jumlah_diminta") {
+      updated[index][key] = formatNumberInput(value);
+    }
     setDetails(updated);
   };
 
@@ -228,7 +246,10 @@ export default function EditPengajuanPage({ params }: EditProps) {
       const lastDay = new Date(tahun, bulan, 0).getDate();
       const endDate = `${tahun}-${String(bulan).padStart(2, "0")}-${lastDay}`;
 
-      const totalDiajukan = details.reduce((acc, d) => acc + (parseFloat(d.jumlah_diminta) || 0), 0);
+      const totalDiajukan = details.reduce((acc, d) => {
+        const cleanVal = d.jumlah_diminta.replace(/\./g, "");
+        return acc + (parseFloat(cleanVal) || 0);
+      }, 0);
 
       const tempatLabels = tempatPelaksanaan
         .map((t) => TEMPAT_OPTIONS.find((opt) => opt.value === t)?.label || t)
@@ -239,9 +260,9 @@ export default function EditPengajuanPage({ params }: EditProps) {
         .from("pengajuan")
         .update({
           proyek_id: parseInt(proyekId),
-          dari,
+          dari: capitalizeWords(dari),
           periode,
-          nama_kegiatan: namaKegiatan,
+          nama_kegiatan: capitalizeWords(namaKegiatan),
           waktu_kegiatan_mulai: startDate,
           waktu_kegiatan_selesai: endDate,
           tempat_pelaksanaan: tempatLabels,
@@ -263,13 +284,16 @@ export default function EditPengajuanPage({ params }: EditProps) {
       if (deleteErr) throw deleteErr;
 
       // 3. Insert updated details
-      const detailRows = details.map((d, idx) => ({
-        pengajuan_id: parseInt(id),
-        uraian_kegiatan: d.uraian_kegiatan,
-        jumlah_diminta: parseFloat(d.jumlah_diminta) || 0,
-        keterangan: d.keterangan || null,
-        urutan: idx + 1,
-      }));
+      const detailRows = details.map((d, idx) => {
+        const cleanVal = d.jumlah_diminta.replace(/\./g, "");
+        return {
+          pengajuan_id: parseInt(id),
+          uraian_kegiatan: capitalizeWords(d.uraian_kegiatan),
+          jumlah_diminta: parseFloat(cleanVal) || 0,
+          keterangan: d.keterangan ? capitalizeWords(d.keterangan) : null,
+          urutan: idx + 1,
+        };
+      });
 
       const { error: detailError } = await supabase
         .from("pengajuan_detail")
@@ -331,7 +355,7 @@ export default function EditPengajuanPage({ params }: EditProps) {
                 <Input
                   id="dari"
                   value={dari}
-                  onChange={(e) => setDari(e.target.value)}
+                  onChange={(e) => setDari(capitalizeWords(e.target.value))}
                   required
                 />
               </div>
@@ -378,7 +402,7 @@ export default function EditPengajuanPage({ params }: EditProps) {
               <Input
                 id="nama_kegiatan"
                 value={namaKegiatan}
-                onChange={(e) => setNamaKegiatan(e.target.value)}
+                onChange={(e) => setNamaKegiatan(capitalizeWords(e.target.value))}
                 required
               />
             </div>
@@ -434,10 +458,10 @@ export default function EditPengajuanPage({ params }: EditProps) {
                     </Label>
                     <Input
                       id={`jumlah_${index}`}
-                      type="number"
+                      type="text"
+                      placeholder="150.000"
                       value={row.jumlah_diminta}
                       onChange={(e) => updateDetailRow(index, "jumlah_diminta", e.target.value)}
-                      min="1"
                       required
                     />
                   </div>

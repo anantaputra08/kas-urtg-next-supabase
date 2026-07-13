@@ -109,6 +109,12 @@ export function ProtectedSidebar() {
       permission: "view dashboard",
     },
     {
+      title: "Profil Saya",
+      href: "/protected/profile",
+      icon: CircleUserRound,
+      permission: "view dashboard",
+    },
+    {
       title: "Anggaran Tahunan",
       href: "/protected/anggaran-tahunan",
       icon: CalendarDays,

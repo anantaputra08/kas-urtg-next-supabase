@@ -1,7 +1,5 @@
 import { redirect } from "next/navigation";
-
 import { ProfileForm } from "@/components/profile-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function ProfilePage() {
@@ -15,43 +13,40 @@ export default async function ProfilePage() {
     redirect("/auth/login");
   }
 
-  const initialName =
-    typeof user.user_metadata?.name === "string" ? user.user_metadata.name : "";
-  const initialUsername =
-    typeof user.user_metadata?.username === "string"
-      ? user.user_metadata.username
-      : "";
+  // Get current profile
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  // Get user role
+  const { data: userRole } = await supabase
+    .from("user_roles")
+    .select(`
+      roles (
+        name
+      )
+    `)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const roleName = (userRole as any)?.roles?.name || null;
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="space-y-6 max-w-xl mx-auto">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Profile</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your basic account information.
+        <h1 className="text-3xl font-bold tracking-tight">Profil Saya</h1>
+        <p className="text-muted-foreground text-sm">
+          Perbarui nama lengkap dan kata sandi akun Anda di sini.
         </p>
       </div>
 
       <ProfileForm
         email={user.email ?? ""}
-        initialName={initialName}
-        initialUsername={initialUsername}
+        initialName={profile?.name || ""}
+        roleName={roleName}
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Current values</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
-          <p>
-            <span className="font-medium text-foreground">Name:</span>{" "}
-            {initialName || "-"}
-          </p>
-          <p>
-            <span className="font-medium text-foreground">Username:</span>{" "}
-            {initialUsername || "-"}
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

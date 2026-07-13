@@ -13,7 +13,7 @@ export default function ProtectedLayout({
     <SidebarProvider defaultOpen>
       <ProtectedSidebar />
       <SidebarInset>
-        <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur md:px-6">
+        <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background/90 px-4 backdrop-blur md:px-6 no-print">
           <div className="flex items-center gap-3">
             <SidebarTrigger />
             <div className="flex flex-col">
